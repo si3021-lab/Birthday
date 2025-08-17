@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Save Your Queen — Multi-Step Challenge</title>
+<style>
+:root{ --bg:#111; --panel:#1a1a1a; --accent:#f9c74f; --muted:#bbb; }
+html,body{height:100%;margin:0;}
+body{ background: linear-gradient(180deg,#0c1020 0%, #07101a 100%); color: #fff; font-family: system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif; display:flex; align-items:center; justify-content:center; padding:20px; overflow:hidden; }
+.card{ width: 760px; max-width: 100%; display:flex; gap:20px; align-items:flex-start; background: rgba(20,20,28,0.6); border-radius:12px; padding:18px; box-shadow: 0 8px 30px rgba(0,0,0,0.6); backdrop-filter: blur(6px); }
+.left { display:flex; flex-direction:column; align-items:center; gap:12px; }
+.mini-board{ width:360px; height:360px; display:grid; grid-template-columns: repeat(8,1fr); grid-template-rows: repeat(8,1fr); border-radius:10px; overflow:hidden; box-shadow: 0 6px 18px rgba(0,0,0,0.6); border: 2px solid rgba(255,255,255,0.03); }
+.sq { width:100%; height:100%; display:flex; align-items:center; justify-content:center; font-size:26px; user-select:none; }
+.sq.light{ background: #f0d9b5; color:#222; }
+.sq.dark{ background: #b58863; color:#111; }
+.sq.hostage { box-shadow: inset 0 0 0 4px rgba(255,120,120,0.12), 0 6px 18px rgba(255,30,30,0.06); }
+.board-caption{ font-size:0.95rem; color:var(--muted); }
+.right { width: 320px; display:flex; flex-direction:column; gap:12px; }
+.message { background: rgba(0,0,0,0.35); border-radius:10px; padding:12px 14px; font-size:1rem; line-height:1.25; max-width: 100%; min-height: 64px; color:#fff; box-shadow: inset 0 -2px 8px rgba(0,0,0,0.25); }
+.moves { display:flex; flex-direction:column; gap:8px; }
+.move-btn { border: none; background: linear-gradient(90deg,#28323a,#1b2228); color: #fff; padding:10px 12px; border-radius:8px; cursor:pointer; text-align:left; font-weight:600; box-shadow: 0 6px 18px rgba(0,0,0,0.5); transition: transform .12s ease, box-shadow .12s ease; display:flex; justify-content:space-between; align-items:center; }
+.move-btn:active{ transform: translateY(1px); }
+.move-btn[disabled]{ opacity:0.45; cursor:not-allowed; transform:none; }
+.controls { display:flex; gap:8px; align-items:center; }
+.reset { background: linear-gradient(90deg,#ff6b6b,#f94144); border:none; padding:8px 12px; border-radius:8px; cursor:pointer; color:white; font-weight:700; }
+.celebrate { background: linear-gradient(90deg,#4caf50,#8bc34a); border:none; padding:10px 14px; border-radius:10px; cursor:pointer; color:white; font-weight:700; margin-top:12px; }
+.status { font-size:0.85rem; color:var(--muted); }
+@media (max-width:880px){ .card{ flex-direction:column; align-items:center; } .right{ width:100%; } .mini-board{ width:280px; height:280px; } }
+</style>
+</head>
+<body>
+<div class="card" role="application" aria-label="Save your queen multi-step game">
+  <div class="left" aria-hidden="false">
+    <div class="mini-board" id="board" aria-hidden="false"></div>
+    <div class="board-caption">Save your queen to move onto next</div>
+  </div>
+  <div class="right">
+    <div id="message" class="message" role="status" aria-live="polite">Step 1: Find the correct path.</div>
+    <div class="moves" id="moves"></div>
+    <div class="controls">
+      <button class="reset" id="resetBtn">Reset (new puzzle)</button>
+      <div style="flex:1"></div>
+      <div class="status" id="attemptsStatus">Attempts left: 3</div>
+    </div>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+<script>
+const boardEl=document.getElementById('board');
+const movesEl=document.getElementById('moves');
+const messageEl=document.getElementById('message');
+const attemptsStatus=document.getElementById('attemptsStatus');
+const resetBtn=document.getElementById('resetBtn');
+
+const PIECES={ K:'♔', Q:'♕', R:'♖', B:'♗', N:'♘', P:'♙', r:'♜', b:'♝', n:'♞', p:'♟', k:'♚', q:'♛' };
+const MOVE_TEXT_POOL=["Move bishop to c4","Move knight to f3","Push pawn to g4","Castle king side","Move queen to h5","Move rook to e1","Advance pawn to d4","Move bishop to b5","Move knight to d2","Push pawn to e3","Random shuffle h3","Advance rook to h1","King steps to f2","Knight dances to g5"];
+
+let step=1;
+let attemptsAllowed=3;
+let attemptsLeft=attemptsAllowed;
+let triesUsed=0;
+let hinted=false;
+let correctIndex=0;
+let gameOver=false;
+
+function renderBoard(){
+  const pieceOrder=['r','n','b','q','k','b','n','r'];
+  boardEl.innerHTML='';
+  for(let r=0;r<8;r++){
+    for(let c=0;c<8;c++){
+      const sq=document.createElement('div');
+      sq.className='sq '+((r+c)%2===0?'light':'dark');
+      if(r===0) sq.textContent=PIECES[pieceOrder[c]];
+      else if(r===1) sq.textContent=PIECES['p'];
+      else if(r===6) sq.textContent=PIECES['P'];
+      else if(r===7) sq.textContent=PIECES[pieceOrder[c].toUpperCase()];
+      if(r===3 && c===3){ sq.textContent=PIECES.Q; sq.classList.add('hostage'); }
+      boardEl.appendChild(sq);
+    }
+  }
+}
+
+function makeMoveOptions(){
+  const pool=MOVE_TEXT_POOL.slice();
+  shuffleArray(pool);
+  const picks=pool.slice(0,4);
+  correctIndex=Math.floor(Math.random()*4);
+  return picks.map((text,i)=>({text,correct:i===correctIndex}));
+}
+
+function shuffleArray(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } }
+
+function startNewGame(){
+  step=1; attemptsLeft=attemptsAllowed; triesUsed=0; hinted=false; gameOver=false;
+  attemptsStatus.textContent=`Attempts left: ${attemptsLeft}`;
+  renderBoard();
+  renderOptions(makeMoveOptions());
+  messageEl.innerHTML=`Step 1: Save your queen to move onto next. You have <strong>${attemptsAllowed}</strong> attempts.`;
+}
+
+function renderOptions(options){
+  movesEl.innerHTML='';
+  options.forEach((opt,i)=>{
+    const btn=document.createElement('button');
+    btn.className='move-btn'; btn.type='button';
+    btn.innerHTML=`<span>${opt.text}</span><span style="opacity:.6;font-size:.9rem">Move ${String.fromCharCode(65+i)}</span>`;
+    btn.disabled=false;
+    btn.addEventListener('click',()=>onChoose(i,opt.correct,btn));
+    movesEl.appendChild(btn);
+  });
+}
+
+function onChoose(index,correct,btn){
+  if(gameOver) return;
+  triesUsed++;
+  if(correct){
+    if(step<3){ step++; triesUsed=0; attemptsLeft=attemptsAllowed; hinted=false;
+      attemptsStatus.textContent=`Attempts left: ${attemptsLeft}`;
+      renderOptions(makeMoveOptions());
+      messageEl.innerHTML=`Step ${step}: Continue carefully!`;
+    } else { 
+      gameOver=true; 
+      disableAllButtons(); 
+      messageEl.innerHTML='Congratulations, you saved your queen 😍😍'; 
+      bigConfetti(); 
+      attemptsStatus.textContent=`Completed in 3 steps`; 
+      showCelebrateButton(); 
+    } 
+    return;
+  } else {
+    attemptsLeft--; attemptsStatus.textContent=`Attempts left: ${attemptsLeft}`;
+    if(step===1 && triesUsed===1) messageEl.textContent='Try again';
+    else messageEl.textContent='Focus bra, focus';
+    if(attemptsLeft<=0 && !hinted){ hinted=true; messageEl.innerHTML=`Hint: the saving move uses a <strong>bishop</strong>.`; }
+    if(attemptsLeft<0) attemptsLeft=0;
+  }
+}
+
+function disableAllButtons(){ [...movesEl.children].forEach(btn=>btn.disabled=true); }
+
+function bigConfetti(){ 
+  confetti({particleCount:200,spread:140,origin:{y:0.6},ticks:200,colors:['#f94144','#f3722c','#f9c74f','#90be6d','#577590','#4d908e']}); 
+  setTimeout(()=>confetti({particleCount:120,spread:100,origin:{y:0.35},colors:['#f94144','#f3722c','#f9c74f','#90be6d']}),300); 
+}
+
+// ✅ LINK "Let's Celebrate" BUTTON TO PAGE4
+function showCelebrateButton(){
+  const btn=document.createElement('button');
+  btn.className='celebrate';
+  btn.textContent='Let\'s Celebrate 🎉';
+  btn.onclick = () => {
+    window.location.href = 'page4.html'; // <-- LINKED PAGE4
+  }
+  document.querySelector('.right').appendChild(btn);
+}
+
+resetBtn.addEventListener('click',startNewGame);
+startNewGame();
+</script>
+</body>
+</html>

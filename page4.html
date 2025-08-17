@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Birthday Surprise Gifts</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat&display=swap" rel="stylesheet">
+<style>
+  body, html {
+    height: 100%;
+    margin: 0;
+    font-family: 'Montserrat', sans-serif;
+    background-color: #101010;
+    overflow: hidden;
+    position: relative;
+  }
+
+  h3 {
+    text-align: center;
+    margin: 20px 0;
+    font-size: 16px;
+    font-style: italic;
+    color: #fff;
+    position: relative;
+    z-index: 1;
+  }
+
+  .gift-container {
+    display: flex;
+    gap: 140px;
+    justify-content: center;
+    flex-wrap: wrap;
+    position: absolute;
+    top: 55%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 1;
+  }
+
+  .gift {
+    width: 140px;
+    height: 140px;
+    cursor: pointer;
+    position: relative;
+    perspective: 600px;
+  }
+
+  .gift-box, .gift-content {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    border-radius: 15px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 1s ease;
+    font-size: 50px;
+  }
+
+  .gift-box {
+    background: #ffd700;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+  }
+
+  .gift-box .bow {
+    position: absolute;
+    top: -10px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 30px;
+  }
+
+  .gift.open .gift-box {
+    transform: scale(0) rotateY(90deg);
+    opacity: 0;
+  }
+
+  .gift-content {
+    display: flex;
+    flex-direction: column;
+    transform: translateY(50px);
+    opacity: 0;
+  }
+
+  .gift.open .gift-content {
+    opacity: 1;
+    animation: float 3s ease-in-out infinite alternate;
+  }
+
+  .caption {
+    font-size: 14px;
+    font-weight: bold;
+    color: #fff;
+    margin-top: 5px;
+    text-align: center;
+  }
+
+  @keyframes float {
+    0% { transform: translateY(0px); }
+    50% { transform: translateY(-10px); }
+    100% { transform: translateY(0px); }
+  }
+
+  .cute-dog {
+    font-size: 70px;
+    transform: rotate(-10deg);
+  }
+
+  /* Firework particle */
+  .firework {
+    position: absolute;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+
+<h3>Celebrate with your friends 😎, but first choose yo gift and let me know that u opened it.!!!</h3>
+
+<div class="gift-container">
+
+  <!-- Gift 1: Cute Dog Plushie -->
+  <div class="gift" onclick="openGift(this)">
+    <div class="gift-box"><div class="bow">🎀</div>❓</div>
+    <div class="gift-content">
+      <div class="cute-dog">🐶</div>
+      <p class="caption">Hug him to sleep better 🐶</p>
+    </div>
+  </div>
+
+  <!-- Gift 2: Guitar -->
+  <div class="gift" onclick="openGift(this)">
+    <div class="gift-box"><div class="bow">🎀</div>❓</div>
+    <div class="gift-content">
+      <div>🎸</div>
+      <p class="caption">For future rockstar 🎸</p>
+    </div>
+  </div>
+
+  <!-- Gift 3: Message -->
+  <div class="gift" onclick="openGift(this)">
+    <div class="gift-box"><div class="bow">🎀</div>❓</div>
+    <div class="gift-content">
+      <div>💌</div>
+      <p class="caption">Thank you for existing 💌</p>
+    </div>
+  </div>
+
+</div>
+
+<script>
+function openGift(gift) {
+  gift.classList.add('open');
+}
+
+// Create a realistic firework burst at (x,y)
+function createFirework(x, y) {
+  const colors = ['#ff3b3b','#ffac3b','#fff23b','#3bff9c','#3bb4ff','#9b3bff'];
+  for(let i=0;i<50;i++){
+    const particle = document.createElement('div');
+    particle.classList.add('firework');
+    particle.style.background = colors[Math.floor(Math.random()*colors.length)];
+    particle.style.left = x + 'px';
+    particle.style.top = y + 'px';
+    document.body.appendChild(particle);
+
+    const angle = Math.random() * 2 * Math.PI;
+    const distance = 100 + Math.random()*100;
+    const dx = Math.cos(angle) * distance;
+    const dy = Math.sin(angle) * distance;
+
+    particle.animate([
+      { transform: 'translate(0,0)', opacity: 1 },
+      { transform: `translate(${dx}px, ${dy}px)`, opacity: 0 }
+    ], {
+      duration: 1500 + Math.random()*500,
+      easing: 'ease-out'
+    });
+
+    setTimeout(()=> particle.remove(), 2000);
+  }
+}
+
+// Random fireworks in the sky
+setInterval(()=>{
+  const x = Math.random()*window.innerWidth;
+  const y = Math.random()*window.innerHeight/2;
+  createFirework(x, y);
+}, 1200);
+</script>
+
+</body>
+</html>
